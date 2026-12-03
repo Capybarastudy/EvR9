@@ -397,6 +397,14 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
 .tbar button{font:inherit;font-weight:800;background:var(--terra);color:#fff;border:0;border-radius:10px;padding:9px 16px;min-height:40px}
 .tbar .ok{color:#1f7a4a}.tbar .bad{color:#b3362d}
 
+.savebtn{display:flex;align-items:center;gap:8px;background:var(--gold,#e0a93b);color:#1f2a6b;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:800;min-height:46px;cursor:pointer;margin-left:auto;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.savebtn:active{transform:translateY(2px);box-shadow:none}
+.modal{position:fixed;inset:0;background:rgba(14,21,70,.62);z-index:60;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:22px 24px;border-top:6px solid var(--gold,#e0a93b);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.mbox h2{font-size:22px;margin-bottom:8px;color:#1f2a6b}
+.card.pause{background:#fff6d6;border-color:var(--gold,#e0a93b)}
+
 </style>
 </head>
 <body>
@@ -430,6 +438,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
       <div><div class="big" id="pts">0</div><div class="of">von <span id="max">50</span><br>Siegeln</div></div>
       <div class="tiles" id="tiles" aria-hidden="true"></div>
     </div>
+    <button class="savebtn" id="savebtn" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h11l4 4v14H5z" fill="#1f2a6b"/><rect x="8" y="3" width="8" height="6" fill="#e0a93b"/><rect x="8" y="13" width="9" height="8" rx="1" fill="#fff6d6"/></svg><span>Zwischenstand speichern</span></button>
   </header>
 
   <section class="view" id="v-map">
@@ -439,8 +448,10 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
       <div class="bubble" id="bubble" aria-live="polite"></div>
     </div>
     <div class="stations-list" id="slist" aria-label="Alle Stationen"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" id="reset" type="button">Von vorn beginnen</button></div>
-    <div class="card" id="reset-box" hidden><p class="qbig" style="font-size:18px">Wirklich von vorn beginnen?</p><p class="note">Eure Namen, alle Antworten und alle Siegel auf diesem iPad werden gelöscht. Hast du deine PDF schon gespeichert?</p>
+    <div class="card pause"><p class="qbig" style="font-size:17px">Pause? Nicht fertig geworden?</p><p class="note">Tippt oben auf <b>„Zwischenstand speichern“</b> und sichert euren persönlichen Link. Mit diesem Link macht ihr nächste Woche genau dort weiter, wo ihr aufgehört habt.</p></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn sec" id="reset" type="button">Von vorn beginnen (mit Lehrkraft-Code)</button></div>
+    <div class="card" id="reset-box" hidden><p class="qbig" style="font-size:18px">Wirklich von vorn beginnen?</p><p class="note">Eure Namen, alle Antworten und alle Siegel auf diesem iPad werden gelöscht. Wollt ihr später weitermachen, speichert lieber euren Zwischenstand (Knopf oben).</p>
+      <div id="reset-codewrap"><label class="note" for="reset-code"><b>Lehrkraft-Code</b></label><input id="reset-code" type="password" autocomplete="off" autocapitalize="off" style="font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;min-height:44px;display:block;margin:4px 0 8px;width:240px"><p class="note" id="reset-msg" style="color:#b3362d;font-weight:700"></p></div>
       <div class="row"><button class="btn big" id="reset-yes" type="button">Ja, alles löschen</button><button class="btn sec" id="reset-no" type="button">Abbrechen</button></div></div>
   </section>
   <section class="view station" id="v-start" hidden>
@@ -517,6 +528,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   </section>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div class="modal" id="savemodal" hidden role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <div id="pdfstage" aria-hidden="true" style="position:fixed;left:-12000px;top:0"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -1309,12 +1321,49 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
     };
   }
 
-  document.getElementById('reset').onclick=()=>{document.getElementById('reset-box').hidden=false;document.getElementById('reset-box').scrollIntoView({behavior:"smooth",block:"center"})};
-  document.getElementById('reset-no').onclick=()=>{document.getElementById('reset-box').hidden=true};
-  document.getElementById('reset-yes').onclick=()=>{ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); lastTotal=null; document.getElementById('reset-box').hidden=true; home(); toast("Alles zurückgesetzt – viel Spaß beim neuen Start!"); };
+    const RESET_HASH=2301782999;
+  document.getElementById('reset-codewrap').hidden=TEACHER;
+  document.getElementById('reset').onclick=()=>{const rb=document.getElementById('reset-box');rb.hidden=false;document.getElementById('reset-code').value="";document.getElementById('reset-msg').textContent="";rb.scrollIntoView({behavior:"smooth",block:"center"})};
 
+  document.getElementById('reset-no').onclick=()=>{document.getElementById('reset-box').hidden=true};
+  document.getElementById('reset-yes').onclick=()=>{ if(!TEACHER && hsh(document.getElementById('reset-code').value.trim().toLowerCase())!==RESET_HASH){document.getElementById('reset-msg').textContent='Der Code stimmt nicht. Fragt eure Lehrkraft.'; return} try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); lastTotal=null; document.getElementById('reset-box').hidden=true; home(); toast("Alles zurückgesetzt – viel Spaß beim neuen Start!"); };
+
+  // ---- Zwischenstand als persönlicher Link
+  const b64e=u=>{let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+  const b64d=t=>{t=t.replace(/-/g,"+").replace(/_/g,"/");while(t.length%4)t+="=";const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+  async function pack(o){const u=new TextEncoder().encode(JSON.stringify(o)); if(window.CompressionStream){try{const cs=new CompressionStream("deflate-raw");const w=cs.writable.getWriter();w.write(u);w.close();return "d."+b64e(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}catch(e){}} return "p."+b64e(u)}
+  async function unpack(t){const u=b64d(t.slice(2)); if(t.slice(0,2)==="d."){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u);w.close();return JSON.parse(new TextDecoder().decode(await new Response(ds.readable).arrayBuffer()))} return JSON.parse(new TextDecoder().decode(u))}
+  const modal=document.getElementById('savemodal'), mbox=document.getElementById('mbox');
+  const closeModal=()=>{modal.hidden=true;mbox.innerHTML=""};
+  modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
+  document.addEventListener('keydown',e=>{if(e.key==="Escape"&&!modal.hidden)closeModal()});
+  const baseUrl=()=>location.href.split('#')[0].split('?')[0];
+  const escH=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  document.getElementById('savebtn').onclick=async()=>{
+    const link=baseUrl()+"#z="+await pack({z:3,s:S});
+    const n=Object.keys(S.done||{}).length;
+    mbox.innerHTML=`<h2>Zwischenstand speichern</h2><p>Euer Fortschritt bleibt auf diesem iPad gespeichert. Mit <b>diesem persönlichen Link</b> macht ihr nächste Woche genau hier weiter, auch auf einem anderen Gerät.</p><p class="note"><b>Team:</b> ${S.name?escH(S.name):"noch kein Name"} · <b>${total()}</b> von ${MAX} Siegeln · ${n} Station${n===1?"":"en"} abgeschlossen</p><textarea id="slink" readonly rows="4" style="width:100%;font:13px/1.35 monospace;padding:8px;border:2px solid var(--line);border-radius:10px"></textarea><div class="row" style="margin-top:10px"><button class="btn big" id="scopy" type="button">Link kopieren</button><button class="btn sec" id="sshare" type="button" hidden>Link teilen</button><button class="btn sec" id="sclose" type="button">Schließen</button></div><p class="note" id="smsg" aria-live="polite" style="font-weight:700;color:var(--ok)"></p><p class="note"><b>Tipp:</b> Fügt den Link in GoodNotes in ein Textfeld ein oder schickt ihn euch per AirDrop oder Mail. Der Link enthält eure Antworten, gebt ihn nur eurem Team.</p>`;
+    modal.hidden=false; const ta=document.getElementById('slink'); ta.value=link;
+    ta.onfocus=()=>ta.select();
+    document.getElementById('sclose').onclick=closeModal;
+    document.getElementById('scopy').onclick=async()=>{let ok=false; try{await navigator.clipboard.writeText(link);ok=true}catch(e){} if(!ok){ta.focus();ta.select();try{ok=document.execCommand("copy")}catch(e){}} document.getElementById('smsg').textContent=ok?"Link kopiert. Jetzt irgendwo einfügen und aufbewahren!":"Bitte den markierten Link selbst kopieren (lange antippen, dann Kopieren)."};
+    if(navigator.share){const sb=document.getElementById('sshare');sb.hidden=false;sb.onclick=()=>{navigator.share({title:"Zeitreise: Zwischenstand",url:link}).catch(()=>{})}};
+  };
+  async function importHash(){
+    const m=location.hash.match(/^#z=(.+)$/); if(!m) return;
+    let o; try{o=await unpack(m[1]); if(!o||o.z!==3||typeof o.s!=="object"||o.s===null) throw 0}catch(e){ try{history.replaceState(null,"",baseUrl())}catch(x){} toast("Dieser Link ist leider kaputt. Bitte den ganzen Link noch einmal einfügen."); return}
+    try{history.replaceState(null,"",baseUrl())}catch(e){}
+    const load=()=>{S=Object.assign(JSON.parse(JSON.stringify(blank)),o.s); save(); lastTotal=null; closeModal(); home(); toast("Zwischenstand geladen. Willkommen zurück!")};
+    const hasLocal=!!(S.name||Object.keys(S.done||{}).length||Object.keys(S.a||{}).length);
+    if(!hasLocal){load();return}
+    const n=Object.keys(o.s.done||{}).length;
+    mbox.innerHTML=`<h2>Zwischenstand laden?</h2><p>Dieser Link enthält den Stand von Team <b>${o.s.name?escH(o.s.name):"(ohne Namen)"}</b> mit ${n} abgeschlossenen Stationen. Auf diesem iPad ist schon ein anderer Stand gespeichert. Er wird ersetzt.</p><div class="row"><button class="btn big" id="yload" type="button">Zwischenstand laden</button><button class="btn sec" id="nload" type="button">Abbrechen</button></div>`;
+    modal.hidden=false; document.getElementById('yload').onclick=load; document.getElementById('nload').onclick=closeModal;
+  }
   home();
+  importHash();
 })();
+
 </script>
 
 </body>
