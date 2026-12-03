@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.slot.sel{outline:3px solid var(--teal);background:var(--teal-l)}</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.slot.sel{outline:3px solid var(--teal);background:var(--teal-l)}.tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--gold-l);border:2px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:15px}.tbar input{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;min-height:40px;width:170px}.tbar button{font:inherit;font-weight:800;background:var(--teal);color:#fff;border:0;border-radius:10px;padding:9px 16px;min-height:40px}.tbar .ok{color:#2f7d4f}.tbar .bad{color:#b23a2e}</style>
 </head>
 <body>
 <title>Von Abraham zu den zwölf Stämmen</title>
@@ -419,7 +419,7 @@ label.lab{font-weight:800}
   let S=JSON.parse(JSON.stringify(blank));
   try{const raw=localStorage.getItem(KEY); if(raw) S=Object.assign(S,JSON.parse(raw));}catch(e){}
   // Zurücksetzen über die Adresse …/#neu
-  if(location.hash==="#neu"){ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname+location.search)}catch(e){} }
+  if(location.hash==="#neu"||/[?&]neu(&|$|=)/.test(location.search)){ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname)}catch(e){} }
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
   const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
   const long=t=>(t||"").trim().length>=25;
@@ -615,6 +615,13 @@ label.lab{font-weight:800}
   ST.forEach(s=>s.max=stationMax(s.id));
   const MAX=ST.reduce((a,s)=>a+s.max,0); document.getElementById('max').textContent=MAX;
   const total=()=>ST.reduce((a,s)=>a+stationPts(s.id),0);
+  const TEACHER=/[?&]lehrer(&|$|=)/.test(location.search)||location.hash==="#lehrer";
+  const hsh=s=>{let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0};
+  const codeFor=(nm,pts)=>pts+"-"+(10+hsh((nm||"").trim().toLowerCase()+"|"+pts+"|abraham2")%90);
+  const codeOf=()=>codeFor(S.name,total());
+  const rankOf=()=>{const q=total()/MAX; return q>=.9?"Sterndeuter":q>=.75?"Wegbegleiter":q>=.5?"Gut unterwegs":"Auf dem Weg"};
+  if(TEACHER){ document.querySelector('header.top').insertAdjacentHTML('afterend','<div class="tbar"><b>Lehrkraft-Modus</b><span>Alle Orte sind frei. Code prüfen:</span><input id="tc" placeholder="Code, z. B. 52-52" autocomplete="off"><input id="tn" placeholder="Name" autocomplete="off"><button type="button" id="tg">Prüfen</button><b id="tr"></b></div>');
+    document.getElementById('tg').onclick=()=>{const c=document.getElementById('tc').value.trim().replace(/\s/g,""),n=document.getElementById('tn').value,m=c.match(/^(\d+)-(\d+)$/),r=document.getElementById('tr'); if(!m){r.textContent="Format: Sterne-Zahl, z. B. 52-52";r.className="bad";return} const ok=codeFor(n,+m[1])===c; r.textContent=ok?"Code passt ("+m[1]+" Sterne)":"Code passt nicht"; r.className=ok?"ok":"bad"}; }
 
   // ---------- Punkteanzeige
   let lastTotal=null;
@@ -653,6 +660,7 @@ label.lab{font-weight:800}
   // ---------- Status, Karte, Saulus
   function stateOf(id){
     if(S.done[id]) return "done";
+    if(TEACHER) return "open";
     if(id==="start") return "open";
     if(!S.done.start) return "locked";
     if(id==="ziel") return ["s1","s2","s3","s4"].every(i=>S.done[i])?"open":"locked";
@@ -926,7 +934,7 @@ label.lab{font-weight:800}
   function buildPages(target){
     target.innerHTML=""; const secs=sections(); let page=null, inner=null, num=0;
     const newPage=()=>{num++; page=document.createElement('div'); page.className="sheet"; page.style.height="1123px"; page.style.overflow="hidden";
-      page.innerHTML=`<div class="sband t"></div>${num===1?`<span class="pts">${total()} / ${MAX} Sterne</span><h4>Von Abraham zu den zwölf Stämmen</h4><div class="meta"><span>Lernpfad · Judentum · Stunde 2 · ${esc(S.name||"–")}</span><span>${new Date().toLocaleDateString('de-DE')}</span></div>`:`<div class="meta"><span>Von Abraham zu den zwölf Stämmen · ${esc(S.name||"–")}</span><span>Seite ${num}</span></div>`}<div class="pin"></div><div class="sband b"></div>`;
+      page.innerHTML=`<div class="sband t"></div>${num===1?`<span class="pts">${total()} / ${MAX} Sterne · ${rankOf()}</span><h4>Von Abraham zu den zwölf Stämmen</h4><div class="meta"><span>Lernpfad · Judentum · Stunde 2 · ${esc(S.name||"–")} · Code ${codeOf()}</span><span>${new Date().toLocaleDateString('de-DE')}</span></div>`:`<div class="meta"><span>Von Abraham zu den zwölf Stämmen · ${esc(S.name||"–")}</span><span>Seite ${num}</span></div>`}<div class="pin"></div><div class="sband b"></div>`;
       target.append(page); inner=page.querySelector('.pin'); };
     newPage();
     secs.forEach(h=>{ const d=document.createElement('div'); d.innerHTML=h; const el=d.firstElementChild; inner.append(el);
@@ -956,6 +964,7 @@ label.lab{font-weight:800}
   }
   function pdfStep(box){
     box.innerHTML=`<div class="card pdfbox"><p class="rt" style="font-family:var(--display);font-weight:800;color:var(--terra);font-size:28px;margin:0">${total()} von ${MAX} Sternen!</p>
+      <p class="note" style="font-weight:700">Rang: ${rankOf()} · Prüfcode: ${codeOf()}</p>
       <p class="note">Tippe auf den Knopf. Deine PDF wird erstellt und heruntergeladen. Öffne sie dann mit „Teilen → GoodNotes“.</p>
       <div class="row" style="justify-content:center"><button class="btn big" data-pdf>PDF für GoodNotes erstellen</button><button class="btn sec" data-home>Zur Karte</button></div><p class="note" data-st aria-live="polite"></p></div>
       <div class="sheet-wrap"><div data-prev-pages style="display:flex;flex-direction:column;gap:16px"></div></div>`;
