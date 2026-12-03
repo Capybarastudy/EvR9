@@ -392,6 +392,10 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
 @keyframes fly{from{transform:translate(-60px,0)}50%{transform:translate(480px,-24px)}to{transform:translate(980px,6px)}}
 .wing{transform-box:fill-box;transform-origin:center;animation:flap .4s ease-in-out infinite alternate}
 @keyframes flap{to{scale:1 -.6}}
+.tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff6d6;border:2px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:15px}
+.tbar input{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;min-height:40px;width:170px}
+.tbar button{font:inherit;font-weight:800;background:var(--terra);color:#fff;border:0;border-radius:10px;padding:9px 16px;min-height:40px}
+.tbar .ok{color:#1f7a4a}.tbar .bad{color:#b3362d}
 
 </style>
 </head>
@@ -527,7 +531,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   let S=JSON.parse(JSON.stringify(blank));
   try{const raw=localStorage.getItem(KEY); if(raw) S=Object.assign(S,JSON.parse(raw));}catch(e){}
   // Zurücksetzen über die Adresse …/#neu
-  if(location.hash==="#neu"){ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname+location.search)}catch(e){} }
+  if(location.hash==="#neu"||/[?&]neu(&|$|=)/.test(location.search)){ try{localStorage.removeItem(KEY)}catch(e){} S=JSON.parse(JSON.stringify(blank)); try{history.replaceState(null,"",location.pathname)}catch(e){} }
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
   const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
   const long=(t,m)=>(t||"").trim().length>=(m||25);
@@ -877,6 +881,13 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   ST.forEach(s=>s.max=stationMax(s.id));
   const MAX=ST.reduce((a,s)=>a+s.max,0); document.getElementById('max').textContent=MAX;
   const total=()=>ST.reduce((a,s)=>a+stationPts(s.id),0);
+  const TEACHER=/[?&]lehrer(&|$|=)/.test(location.search)||location.hash==="#lehrer";
+  const hsh=s=>{let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return x>>>0};
+  const codeFor=(nm,pts)=>pts+"-"+(10+hsh((nm||"").trim().toLowerCase()+"|"+pts+"|zeit3")%90);
+  const codeOf=()=>codeFor(S.name,total());
+  const rankOf=()=>{const q=total()/MAX; return q>=.9?"Zeitmeister":q>=.75?"Echte Zeitreisende":q>=.5?"Gut unterwegs":"Auf dem Weg"};
+  if(TEACHER){ document.querySelector('header.top').insertAdjacentHTML('afterend','<div class="tbar"><b>Lehrkraft-Modus</b><span>Alle Stationen sind frei. Code prüfen:</span><input id="tc" placeholder="Code, z. B. 101-37" autocomplete="off"><input id="tn" placeholder="Teamnamen" autocomplete="off"><button type="button" id="tg">Prüfen</button><b id="tr"></b></div>');
+    document.getElementById('tg').onclick=()=>{const c=document.getElementById('tc').value.trim().replace(/\s/g,""),n=document.getElementById('tn').value,m=c.match(/^(\d+)-(\d+)$/),r=document.getElementById('tr'); if(!m){r.textContent="Format: Punkte-Zahl, z. B. 101-37";r.className="bad";return} const ok=codeFor(n,+m[1])===c; r.textContent=ok?"Code passt ("+m[1]+" Siegel)":"Code passt nicht"; r.className=ok?"ok":"bad"}; }
 
   // ---------- Punkteanzeige
   let lastTotal=null;
@@ -915,6 +926,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   // ---------- Status, Karte, Saulus
   function stateOf(id){
     if(S.done[id]) return "done";
+    if(TEACHER) return "open";
     if(id==="start") return "open";
     if(!S.done.start) return "locked";
     if(id==="ziel") return ["s1","s2","s3","s4","s5"].every(i=>S.done[i])?"open":"locked";
@@ -1232,7 +1244,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   function buildPages(target){
     target.innerHTML=""; const secs=sections(); let page=null, inner=null, num=0;
     const newPage=()=>{num++; page=document.createElement('div'); page.className="sheet"; page.style.height="1123px"; page.style.overflow="hidden";
-      page.innerHTML=`<div class="sband t"></div>${num===1?`<span class="pts">${total()} / ${MAX} Siegel</span><h4>Zeitreise: Exil, Diaspora, Europa</h4><div class="meta"><span>Lernpfad · Judentum · Stunde 3 · Team: ${esc(S.name||"–")}</span><span>${new Date().toLocaleDateString('de-DE')}</span></div>`:`<div class="meta"><span>Zeitreise: Exil, Diaspora, Europa · ${esc(S.name||"–")}</span><span>Seite ${num}</span></div>`}<div class="pin"></div><div class="sband b"></div>`;
+      page.innerHTML=`<div class="sband t"></div>${num===1?`<span class="pts">${total()} / ${MAX} Siegel · ${rankOf()}</span><h4>Zeitreise: Exil, Diaspora, Europa</h4><div class="meta"><span>Lernpfad · Judentum · Stunde 3 · Team: ${esc(S.name||"–")} · Code ${codeOf()}</span><span>${new Date().toLocaleDateString('de-DE')}</span></div>`:`<div class="meta"><span>Zeitreise: Exil, Diaspora, Europa · ${esc(S.name||"–")}</span><span>Seite ${num}</span></div>`}<div class="pin"></div><div class="sband b"></div>`;
       target.append(page); inner=page.querySelector('.pin'); };
     newPage();
     secs.forEach(h=>{ const d=document.createElement('div'); d.innerHTML=h; const el=d.firstElementChild; inner.append(el);
@@ -1262,6 +1274,7 @@ textarea:focus,input[type=text]:focus{outline:3px solid var(--era);border-color:
   }
   function pdfStep(box){
     box.innerHTML=`<div class="card pdfbox"><p class="rt" style="font-family:var(--display);font-weight:800;color:var(--terra);font-size:28px;margin:0">${total()} von ${MAX} Siegeln!</p>
+      <p class="note" style="font-weight:700">Rang: ${rankOf()} · Prüfcode: ${codeOf()}</p>
       <p class="note">Tippe auf den Knopf. Deine PDF wird erstellt und heruntergeladen. Öffne sie dann mit „Teilen → GoodNotes“.</p>
       <div class="row" style="justify-content:center"><button class="btn big" data-pdf>PDF für GoodNotes erstellen</button><button class="btn sec" data-home>Zur Karte</button></div><p class="note" data-st aria-live="polite"></p></div>
       <div class="sheet-wrap"><div data-prev-pages style="display:flex;flex-direction:column;gap:16px"></div></div>`;
